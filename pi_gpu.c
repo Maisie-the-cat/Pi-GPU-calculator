@@ -277,9 +277,11 @@ fail:
 }
 static int gpu_range(gpu_ctx_t *g,int64_t a,int64_t b,mpz_t P,mpz_t Q,mpz_t T) {
     int64_t total=b-a;
-    mpz_t *mp=xmalloc((size_t)total*sizeof(mpz_t));
-    mpz_t *mq=xmalloc((size_t)total*sizeof(mpz_t));
-    mpz_t *mt=xmalloc((size_t)total*sizeof(mpz_t));
+    if(total<1) return -1;
+    mpz_t *mp=calloc((size_t)total,sizeof(mpz_t));
+    mpz_t *mq=calloc((size_t)total,sizeof(mpz_t));
+    mpz_t *mt=calloc((size_t)total,sizeof(mpz_t));
+    if(!mp||!mq||!mt){free(mp);free(mq);free(mt);return -1;}
     for(int64_t i=0;i<total;i++){mpz_init(mp[i]);mpz_init(mq[i]);mpz_init(mt[i]);}
     uint32_t *hp=xmalloc((size_t)GPU_BATCH_TERMS*LEAF_LIMBS*4);
     uint32_t *hq=xmalloc((size_t)GPU_BATCH_TERMS*LEAF_LIMBS*4);
@@ -494,7 +496,7 @@ int main(int argc,char **argv) {
         free(digits_str); return EXIT_FAILURE;
     }
     double t_conv=now_sec();
-    int out_fd=open(output,O_WRONLY|O_CREAT|(opt.force?O_TRUNC:O_EXCL),0644);
+    int out_fd=open(output,O_WRONLY|O_CREAT|(opt.force?O_TRUNC:O_EXCL),0600);
     FILE *fout=out_fd>=0?fdopen(out_fd,"w"):NULL;
     if(!fout){
         if(out_fd>=0)close(out_fd);
