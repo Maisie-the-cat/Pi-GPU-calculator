@@ -11,6 +11,8 @@
  */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <inttypes.h>
 #include <math.h>
 #include <signal.h>
@@ -46,7 +48,8 @@ static double now_sec(void) {
     return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
 }
 static void *xmalloc(size_t n) {
-    void *p = malloc(n ? n : 1);
+    if (n == 0) n = 1;
+    void *p = malloc(n);
     if (!p) { fprintf(stderr, "error: out of memory allocating %zu bytes\n", n); exit(EXIT_FAILURE); }
     return p;
 }
@@ -151,13 +154,12 @@ static void bs_cpu(int64_t a,int64_t b,mpz_t P,mpz_t Q,mpz_t T,int depth) {
     int64_t m=a+(b-a)/2;
     mpz_t PL,QL,TL,PR,QR,TR;
     mpz_init(PL);mpz_init(QL);mpz_init(TL);mpz_init(PR);mpz_init(QR);mpz_init(TR);
-    if (b-a>SERIAL_CUTOFF && depth<6) {
-        #pragma omp task shared(PL,QL,TL)
-        bs_cpu(a,m,PL,QL,TL,depth+1);
-        #pragma omp task shared(PR,QR,TR)
-        bs_cpu(m,b,PR,QR,TR,depth+1);
-        #pragma omp taskwait
-    } else { bs_cpu(a,m,PL,QL,TL,depth+1); bs_cpu(m,b,PR,QR,TR,depth+1); }
+    bool parallel = (b-a>SERIAL_CUTOFF && depth<6);
+    #pragma omp task shared(PL,QL,TL) if(parallel)
+    bs_cpu(a,m,PL,QL,TL,depth+1);
+    #pragma omp task shared(PR,QR,TR) if(parallel)
+    bs_cpu(m,b,PR,QR,TR,depth+1);
+    #pragma omp taskwait
     mpz_mul(P,PL,PR); mpz_mul(Q,QL,QR);
     mpz_mul(TL,TL,QR); mpz_mul(PL,PL,TR); mpz_add(T,TL,PL);
     mpz_clear(PL);mpz_clear(QL);mpz_clear(TL);mpz_clear(PR);mpz_clear(QR);mpz_clear(TR);
@@ -394,10 +396,6 @@ int main(int argc,char **argv) {
         snprintf(default_output,sizeof(default_output),"pi_%"PRId64"_digits.txt",digits);
         output=default_output;
     }
-    if(!opt.force && access(output,F_OK)==0){
-        fprintf(stderr,"error: output %s exists (use --force)\n",output);
-        return EXIT_FAILURE;
-    }
     if(!opt.quiet){
         printf("Pi calculator: %"PRId64" digits, %"PRId64" terms, %d threads\n",
                digits,nterms,omp_get_max_threads());
@@ -496,9 +494,12 @@ int main(int argc,char **argv) {
         free(digits_str); return EXIT_FAILURE;
     }
     double t_conv=now_sec();
-    FILE *fout=fopen(output,"w");
+    int out_fd=open(output,O_WRONLY|O_CREAT|(opt.force?O_TRUNC:O_EXCL),0644);
+    FILE *fout=out_fd>=0?fdopen(out_fd,"w"):NULL;
     if(!fout){
-        fprintf(stderr,"error: cannot open %s: %s\n",output,strerror(errno));
+        if(out_fd>=0)close(out_fd);
+        fprintf(stderr,"error: cannot open %s: %s%s\n",output,strerror(errno),
+                errno==EEXIST?" (use --force to overwrite)":"");
         free(digits_str); return EXIT_FAILURE;
     }
     int write_err=0;
