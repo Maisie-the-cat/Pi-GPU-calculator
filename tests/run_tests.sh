@@ -54,5 +54,5 @@ PY
 else
   echo "note: no OpenCL device available, GPU path not tested here"
 fi
-[ "$fail" -eq 0 ] && echo "ALL TESTS PASSED" || echo "TESTS FAILED"
+[[ "$fail" -eq 0 ]] && echo "ALL TESTS PASSED" || echo "TESTS FAILED"
 exit "$fail"
