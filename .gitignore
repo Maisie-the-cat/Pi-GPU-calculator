@@ -1,0 +1,5 @@
+pi_gpu
+pi_gpu_asan
+pi_*_digits.txt
+*.ckpt
+*.ckpt.tmp

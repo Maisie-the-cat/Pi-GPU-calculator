@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and known-digit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install dependencies (incl. POCL CPU OpenCL for kernel validation)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libgmp-dev ocl-icd-opencl-dev pocl-opencl-icd
+
+      - name: Build (-Wall -Wextra)
+        run: make
+
+      - name: Known-digit tests (CPU + OpenCL leaf path)
+        run: make test
+
+      - name: ASan/UBSan build and tests
+        run: make asan
+
+      - name: CPU-only build
+        run: |
+          make clean
+          make cpu
+          ./pi_gpu --digits 1000 --output /tmp/pi.txt --force --quiet
+          head -c 60 /tmp/pi.txt
