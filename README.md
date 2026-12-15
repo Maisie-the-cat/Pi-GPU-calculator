@@ -33,6 +33,29 @@ its libraries into your home directory. Check OpenCL devices with
 `clinfo` (install `clinfo` separately); for Mesa/Rusticl you may need
 `RUSTICL_ENABLE=radeonsi`.
 
+## Steam Deck OpenCL test (Distrobox)
+
+To test whether a Steam Deck exposes an OpenCL GPU device for the
+experimental `--gpu` path — without disabling SteamOS read-only or
+installing packages on the host — run the one-script Distrobox setup:
+
+```bash
+chmod +x scripts/setup-pi-gpu-distrobox.sh
+./scripts/setup-pi-gpu-distrobox.sh
+```
+
+It creates/reuses an Arch Distrobox container (`pi-gpu`) with
+Mesa/Rusticl, `clinfo`, GMP and build tools inside the container,
+enumerates OpenCL devices (plain and with
+`RUSTICL_ENABLE=radeonsi`), builds with `make deck`, and — only if a
+GPU device is found — verifies `--gpu-required` output against the
+CPU path at 100 / 1,000 / 10,000 digits. Logs are written to
+`~/pi-gpu-test/`. It is safe to re-run. Clean up afterwards with
+`distrobox stop pi-gpu && distrobox rm pi-gpu`.
+
+> This script has not yet been run on a real Steam Deck; whether
+> Rusticl exposes the Deck's GPU is exactly what it tests.
+
 ## Run
 
 ```bash
@@ -89,6 +112,7 @@ pi_gpu.c                  complete program (host + OpenCL kernel)
 Makefile                  portable / deck / cpu / test / asan targets
 tests/run_tests.sh        known-digit tests
 tests/pi_reference_1000.txt  reference digits
+scripts/setup-pi-gpu-distrobox.sh  Steam Deck Distrobox OpenCL test setup
 .github/workflows/ci.yml  build + test + ASan in CI
 ```
 
